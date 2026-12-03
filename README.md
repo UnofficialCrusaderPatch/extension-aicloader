@@ -21,6 +21,8 @@ These options are provided to be set in the GUI:
     * *FATAL_LOG*  
     An error is printed to the console and a message window with the error is shown. The game will abort.
 
+A group count above the game's group slots is written as the limit and reported like an out-of-range value: `AttUnitPatrolGroupsCount` 2, `AttUnitBackupGroupsCount` 3, `AttUnitSiegeDefGroupsCount` 2 and `AttMainGroupsCount` 8.
+
 ### Lua-Exports
 
 The Lua exports are parameters and functions accessible through the module object. These are `self` calls and need to be called as `modules.aicloader:function(...)`.

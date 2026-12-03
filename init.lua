@@ -59,11 +59,20 @@ local function reportUpdateFailure(message, failureHandlingOverride, reason)
   end
 end
 
+local AICharacterTitle = {}
+for name, index in pairs(AICharacterName) do
+  AICharacterTitle[index] = name:sub(1, 1) .. name:sub(2):lower()
+end
+
+-- With applied set, the reason describes the value that was written instead.
 local function fieldFailureReporter(aiType, action, failureHandlingOverride)
-  return function(field, reason)
+  aiType = AICharacterTitle[aiType] or aiType
+  return function(field, reason, applied)
     local printable, text = pcall(tostring, reason)
-    reportUpdateFailure(string.format("AI '%s' could not finish %s '%s': %s", aiType, action, field,
-      printable and text or "(error without a message)"), failureHandlingOverride, reason)
+    text = printable and text or "(error without a message)"
+    reportUpdateFailure(applied and string.format("AI '%s' %s %s", aiType, field, text)
+      or string.format("AI '%s' could not finish %s '%s': %s", aiType, action, field, text),
+      failureHandlingOverride, reason)
   end
 end
 
@@ -292,26 +301,30 @@ namespace = {
       return
     end
 
+    local report = fieldFailureReporter(aiType, "setting", failureHandlingOverride)
+    local limited
     local status, err = pcall(function()
-      aiType = receiveValidAiType(aiType)
+      local index = receiveValidAiType(aiType)
 
-      if transactions.update(aiType, {[aicField] = aicValue}, false,
-        fieldFailureReporter(aiType, "setting", failureHandlingOverride)) then return end
+      if transactions.update(index, {[aicField] = aicValue}, false, report) then return end
 
       local additional = additionalAIC[aicField]
       if additional then
-        additional.handlerFunction(aiType, aicValue)
+        additional.handlerFunction(index, aicValue)
         return
       end
 
-      local aicAddr = getAIStartAddress(aiType)
-      local fieldIndex, fieldValue = Personality.getAndValidateAicValue(aicField, aicValue)
+      local aicAddr = getAIStartAddress(index)
+      local fieldIndex, fieldValue
+      fieldIndex, fieldValue, limited = Personality.getAndValidateAicValue(aicField, aicValue)
       writeInteger(aicAddr + (4 * fieldIndex), fieldValue)
       --TODO: optimize by writing a longer array of bytes... (would only apply to native AIC structure)
     end)
 
     if not status then
-      fieldFailureReporter(aiType, "setting", failureHandlingOverride)(aicField, err)
+      report(aicField, err)
+    elseif limited then
+      report(aicField, limited, true)
     end
   end,
 
@@ -339,7 +352,7 @@ namespace = {
     if result then return true end
 
     for name, value in pairs(aicSpec) do
-      namespace:setAICValue(index, name, value, failureHandlingOverride)
+      namespace:setAICValue(aiType, name, value, failureHandlingOverride)
     end
   end,
 

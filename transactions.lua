@@ -93,12 +93,14 @@ function M.new(deps)
             local value = spec[field]
             afterCommit[#afterCommit + 1] = {field, function() additional.handlerFunction(aiType, value) end}
           else
-            -- an unknown field or invalid value is reported and skipped, as in the per-field path
-            local valid, index, value = pcall(deps.validate, field, spec[field])
+            -- an unknown field or invalid value is reported and skipped, and a value
+            -- above its limit is reported and staged as the limit, as in the per-field path
+            local valid, index, value, limited = pcall(deps.validate, field, spec[field])
             if valid then
               assert(staged[index] == nil or staged[index] == value,
                 "Conflicting AIC aliases in atomic update: " .. field)
               staged[index] = value
+              if limited then report(field, limited, true) end
             elseif deps.isWarning(index) then
               report(field, index)
             else

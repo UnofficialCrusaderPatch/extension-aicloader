@@ -49,6 +49,16 @@ local function isPositiveInteger(value, extendError)
   return isIntegerValue(value, 0, INT_MAX, extendError, "an positive integer")
 end
 
+-- Larger counts make the game's group selector use slots of other roles.
+local function isGroupCountUpTo(limit)
+  return function(value, extendError)
+    value = isPositiveInteger(value, extendError)
+    if value <= limit then return value end
+    return limit, setmetatable({message = string.format(
+      "%d exceeds the game's %d group slots; using %d.", value, limit, limit)}, warningType)
+  end
+end
+
 local function isIntegerBetweenMinusOneAndMaxInt(value, extendError)
   return isIntegerValue(value, -1, INT_MAX, extendError)
 end
@@ -331,21 +341,21 @@ local aiFieldFunction = {
   [150]   =   isPositiveInteger,
   [151]   =   isUnitValue,
   [152]   =   isPositiveInteger,
-  [153]   =   isPositiveInteger,
+  [153]   =   isGroupCountUpTo(2),
   [154]   =   isUnitValue,
   [155]   =   isPositiveInteger,
-  [156]   =   isPositiveInteger,
+  [156]   =   isGroupCountUpTo(3),
   [157]   =   isUnitValue,
   [158]   =   isPositiveInteger,
   [159]   =   isUnitValue,
   [160]   =   isPositiveInteger,
-  [161]   =   isPositiveInteger,
+  [161]   =   isGroupCountUpTo(2),
   [162]   =   isUnitValue,
   [163]   =   isUnitValue,
   [164]   =   isUnitValue,
   [165]   =   isUnitValue,
   [166]   =   isPositiveInteger,
-  [167]   =   isPositiveInteger,
+  [167]   =   isGroupCountUpTo(8),
   [168]   =   isTargetValue,
 }
 
@@ -569,7 +579,7 @@ end
 local function getAndValidateAicValue(aicField, aicValue)
   local override = aicFieldOverrides[aicField]
   if override then
-    return override.index, override.valueFunction(aicValue)
+    return override.index, (override.valueFunction(aicValue))
   end
 
   local valueIndex = aiFieldIndex[aicField]
@@ -580,7 +590,9 @@ local function getAndValidateAicValue(aicField, aicValue)
   if valueFunction == nil then
     error(string.format("For some reason AIC index '%s' has no test function.", valueIndex), 0)
   end
-  return valueIndex, valueFunction(aicValue)
+  -- A third result is a warning: the value was replaced by its limit.
+  local value, limited = valueFunction(aicValue)
+  return valueIndex, value, limited
 end
 
 return {
