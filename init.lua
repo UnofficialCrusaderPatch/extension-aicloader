@@ -22,7 +22,7 @@ local isInitialized = false
 local layoutUnavailable = false
 local vanillaAIC = {}
 
-local additionalAIC = {}
+local additionalAIC = require("additional")
 
 local transactions = require("transactions").new({
   additional = additionalAIC,
